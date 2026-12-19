@@ -119,3 +119,8 @@ Preserve all other approved requirements."
 ## Finish, 2026-12-19T07:52:41Z
 **Done:** Module 2 implementation complete. Implemented split_into_rules() (parsing 12 rules with boundaries), search() (embedding + Chroma query with scored passages), and found_rule_ids() (filtering citations to verified sources only). All tests pass. Updated guide-state.md. Ready for key check and commit.
 **Decision:** Module 2 complete and verified. Implementation meets all requirements and passes all tests. Code preserved all existing imports, helpers, constants, and tests.
+
+## Finish, 2026-12-19T07:57:28Z
+**Student said:** "Please commit with the message "Module 2: answers from the handbook". Ensure guide-docs/audit.md and guide-state.md are fully updated and committed, leaving the working tree clean."
+**Done:** Staged 9 files (build_index.py, handbook_search.py, and all guide-docs). Ran key check - no API keys found in staged files. Committed with message "Module 2: answers from the handbook". Working directory is clean.
+**Decision:** Module 2 committed successfully as 7f75f68. Implementation complete.
