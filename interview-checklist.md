@@ -37,7 +37,7 @@ For each question, write two or three sentences in your own words, with one real
 
 1.
 2.FinnacleDesk uses RAG to retrieve relevant company finance policies before generating answers. It validates citations against retrieved rule IDs using deterministic Python logic. For example, FIN-001 was retrieved for a meal-limit question, whereas the fabricated FIN-099 was excluded from citations. This improves grounding but does not guarantee that every generated statement is correct.
-3.
+3.The get_my_expense_claims MCP tool prevents the AI model from retrieving another employee's expense claims by accepting no model-supplied inputs. Employee identity is obtained from trusted MCP request metadata through asker_id_from(ctx), and records are filtered by that identity. Regression tests verify that E017 receives only EXP-0033, E012 receives only their two claims, and requests without asker identity are rejected.
 4.FinnacleDesk uses Tenacity to retry failed Gemini API calls up to three attempts in total, with exponential backoff of one and two seconds. If all attempts fail, it raises GeminiAPIError, which the handler converts into a friendly response. The retry behavior is verified by regression tests.
 5.
 6.FinnacleDesk uses vector embeddings stored in ChromaDB and cosine similarity to retrieve the five most relevant handbook passages. The handbook is divided into 12 individual rules, and each search result receives a similarity score between 0 and 1. For example, FIN-001 was retrieved with a score of 0.71 for the meal-limit question.
