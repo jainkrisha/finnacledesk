@@ -32,20 +32,47 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 | 5 | Exactly once | One conditional update, with a signature (a hash) on the link | The first click wins; a changed link is refused |
 
 
+
 ## Your notes
 
-1. FinnacleDesk uses FastAPI, Gemini, ChromaDB, MCP and LangGraph. The handler first evaluates a deterministic access guard and then invokes a LangGraph agent that selects tools such as handbook search or expense claims retrieval. In the E017 integration test, the agent retrieved EXP-0033 and generated an answer from the tool result.
+1. **Walk me through your architecture. Why this many parts?**
 
-2. FinnacleDesk uses RAG to retrieve relevant company finance policies before generating answers. It validates citations against retrieved rule IDs using deterministic Python logic in found_rule_ids(). FIN-001 was retrieved for a meal-limit question, while the fabricated FIN-099 was excluded from citations. This improves grounding but does not guarantee that every generated statement is correct.
+   FinnacleDesk uses FastAPI, Gemini, ChromaDB, MCP, LangGraph and SQLite. The handler checks the access guard before invoking the LangGraph agent, which selects tools for handbook searches or personal expense claims. Module 4 adds a receipt-processing flow where Gemini extracts receipt information, while Python makes the final claim decision. These components separate AI reasoning, information retrieval, data access and business rules.
 
-3. The get_my_expense_claims MCP tool accepts no model-supplied inputs and obtains employee identity from trusted request metadata through asker_id_from(ctx). The guard in guard.py refuses requests explicitly naming another employee's staff ID before any AI or tool call. The LangGraph agent also enforces a maximum of four AI calls per message to prevent uncontrolled execution and unnecessary API usage.
+2. **How do you know the AI's answer is right?**
 
-4. FinnacleDesk uses Tenacity in gemini_client.py to retry failed Gemini API calls up to three attempts in total, with exponential backoff of one and two seconds. If all attempts fail, it raises GeminiAPIError, which the handler converts into a friendly response. The retry behaviour is verified by the regression tests.
+   FinnacleDesk uses RAG to retrieve relevant company finance policies before generating answers. It validates citations against retrieved rule IDs using deterministic Python logic in found_rule_ids(). FIN-001 was retrieved for a meal-limit question, while the fabricated FIN-099 was excluded from citations. This improves grounding and traceability, but does not guarantee that every generated statement is correct.
 
-5. FinnacleDesk uses synthetic employee, expense claim and finance policy data. Relevant handbook passages and authorized expense claim records may be sent to Gemini as context, while API keys remain private in .env. The employee identity is obtained from trusted request metadata rather than AI-generated tool arguments.
+3. **What is the agent not allowed to do, and how is that enforced?**
 
-6. FinnacleDesk uses vector embeddings stored in ChromaDB and cosine similarity to retrieve the five most relevant passages from a handbook containing 12 rules. It uses set membership to validate citations, regular expressions to detect staff IDs and a LangGraph state graph to control agent execution. Exponential backoff handles API failures, while the graph enforces a four-call execution limit.
+   The get_my_expense_claims MCP tool accepts no model-supplied inputs and obtains employee identity from trusted request metadata through asker_id_from(ctx). The guard in guard.py refuses requests explicitly naming another employee's staff ID before any AI or tool call, while LangGraph limits execution to four AI calls per message.
 
-7. FinnacleDesk reads actual token counts from Gemini's usage_metadata instead of estimating them. In Module 1, one request used 44 input tokens and 37 output tokens, totaling 81 tokens in 2.25 seconds; a Module 3b claim request used 1,181 tokens in 3.71 seconds. Agent-based requests require additional model calls and tool context, which can increase cost and latency. LangSmith remote trace uploads currently encounter a permission error, so actual monetary cost has not been verified there.
+   In Module 4, Gemini extracts receipt information but does not decide whether a claim is approved. The decide_claim() function in claim_rules.py enforces FIN-001, FIN-003 and FIN-008. Duplicate claims and late claims are refused, while claims exceeding the meal limit or having an unknown grade are routed to manager review.
 
-8. I implemented the Gemini API integration, RAG functions, MCP expense claims tool, and LangGraph agent and security guard using the provided starters. I collaborated with Kiro through the G.U.I.D.E. workflow, reviewed requirements and execution plans, preserved locked regression tests, and saved each completed module using Git tags. I rejected Kiro's recommendation to sort claims by submitted_on because the student guide required expense_date.
+4. **What happens when the model's API fails or limits you?**
+
+   FinnacleDesk uses Tenacity in gemini_client.py to retry failed Gemini API calls up to three attempts in total, with exponential backoff of one and two seconds. If all attempts fail, it raises GeminiAPIError, which the handler converts into a friendly response. The retry behaviour is verified by the Module 1 regression tests.
+
+5. **What data goes to the model, and should it?**
+
+   FinnacleDesk uses synthetic employee records, expense claims, finance policies and receipt images. Relevant handbook passages and authorized expense claim records may be sent to Gemini as context, while API keys remain private in .env. Employee identity is obtained from trusted request metadata rather than model-generated tool arguments. In a production deployment, real financial data would require appropriate authentication, data minimization and privacy controls.
+
+6. **Which data structure or algorithm does your system rely on, and why?**
+
+   FinnacleDesk uses exponential backoff for API retries, vector embeddings and cosine similarity for top-k handbook retrieval, set membership for citation validation, regular expressions for detecting staff IDs, and a LangGraph state graph for bounded agent execution.
+
+   Module 4 uses a decision table containing grade-specific meal limits and a submission deadline. Duplicate claims are detected using a set of normalized vendor-date pairs. Building this set takes O(n) time and space, while each membership lookup takes O(1) time on average. The pure decision function uses date arithmetic and explicit rule priorities to produce consistent, testable decisions.
+
+7. **What does one answer cost, and how slow is it?**
+
+   FinnacleDesk reads actual token counts from Gemini's usage_metadata instead of estimating them. In Module 1, one request used 44 input tokens and 37 output tokens, totaling 81 tokens in 2.25 seconds. A Module 3b claim request used 1,181 tokens in 3.71 seconds.
+
+   Agent-based requests can require multiple model calls and additional tool context, increasing latency and token consumption. Module 4 performs the final claim decision using Python rather than an additional AI judgment call. LangSmith remote trace uploads currently encounter a permission error, so actual monetary costs have not been verified there.
+
+8. **What did you build, and how did you work?**
+
+   I implemented the Gemini API integration, RAG functions, MCP expense claims tool, LangGraph agent, security guard and deterministic claim decision engine using the provided starter projects.
+
+   I collaborated with Kiro through the G.U.I.D.E. workflow, reviewed requirements and execution plans, preserved locked regression tests, and documented each implementation in guide-history. I rejected Kiro's recommendation to sort expense claims by submitted_on because the student guide required expense_date.
+
+   In Module 4, I implemented decide_claim() as a pure Python function that separates AI receipt extraction from financial decisions. All 11 Module 4 tests and 43 full regression tests passed during implementation. I used Git commits and module tags to preserve each development milestone.
