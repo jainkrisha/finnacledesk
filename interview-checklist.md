@@ -31,15 +31,21 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 | 5 | The claim's life | A state machine: waiting, then approved or rejected | No claim can skip a step or go back |
 | 5 | Exactly once | One conditional update, with a signature (a hash) on the link | The first click wins; a changed link is refused |
 
+
 ## Your notes
 
-For each question, write two or three sentences in your own words, with one real number or file name from your build.
+1. FinnacleDesk uses FastAPI, Gemini, ChromaDB, MCP and LangGraph. The handler first evaluates a deterministic access guard and then invokes a LangGraph agent that selects tools such as handbook search or expense claims retrieval. In the E017 integration test, the agent retrieved EXP-0033 and generated an answer from the tool result.
 
-1.
-2.FinnacleDesk uses RAG to retrieve relevant company finance policies before generating answers. It validates citations against retrieved rule IDs using deterministic Python logic. For example, FIN-001 was retrieved for a meal-limit question, whereas the fabricated FIN-099 was excluded from citations. This improves grounding but does not guarantee that every generated statement is correct.
-3.The get_my_expense_claims MCP tool prevents the AI model from retrieving another employee's expense claims by accepting no model-supplied inputs. Employee identity is obtained from trusted MCP request metadata through asker_id_from(ctx), and records are filtered by that identity. Regression tests verify that E017 receives only EXP-0033, E012 receives only their two claims, and requests without asker identity are rejected.
-4.FinnacleDesk uses Tenacity to retry failed Gemini API calls up to three attempts in total, with exponential backoff of one and two seconds. If all attempts fail, it raises GeminiAPIError, which the handler converts into a friendly response. The retry behavior is verified by regression tests.
-5.
-6.FinnacleDesk uses vector embeddings stored in ChromaDB and cosine similarity to retrieve the five most relevant handbook passages. The handbook is divided into 12 individual rules, and each search result receives a similarity score between 0 and 1. For example, FIN-001 was retrieved with a score of 0.71 for the meal-limit question.
-7.FinnacleDesk reads actual token counts from Gemini's usage_metadata instead of estimating them. One successful request used 44 input tokens and 37 output tokens, totaling 81 tokens in 2.25 seconds. This enables usage-based cost tracking, although LangSmith's remote trace upload currently encounters a permission error.
-8.
+2. FinnacleDesk uses RAG to retrieve relevant company finance policies before generating answers. It validates citations against retrieved rule IDs using deterministic Python logic in found_rule_ids(). FIN-001 was retrieved for a meal-limit question, while the fabricated FIN-099 was excluded from citations. This improves grounding but does not guarantee that every generated statement is correct.
+
+3. The get_my_expense_claims MCP tool accepts no model-supplied inputs and obtains employee identity from trusted request metadata through asker_id_from(ctx). The guard in guard.py refuses requests explicitly naming another employee's staff ID before any AI or tool call. The LangGraph agent also enforces a maximum of four AI calls per message to prevent uncontrolled execution and unnecessary API usage.
+
+4. FinnacleDesk uses Tenacity in gemini_client.py to retry failed Gemini API calls up to three attempts in total, with exponential backoff of one and two seconds. If all attempts fail, it raises GeminiAPIError, which the handler converts into a friendly response. The retry behaviour is verified by the regression tests.
+
+5. FinnacleDesk uses synthetic employee, expense claim and finance policy data. Relevant handbook passages and authorized expense claim records may be sent to Gemini as context, while API keys remain private in .env. The employee identity is obtained from trusted request metadata rather than AI-generated tool arguments.
+
+6. FinnacleDesk uses vector embeddings stored in ChromaDB and cosine similarity to retrieve the five most relevant passages from a handbook containing 12 rules. It uses set membership to validate citations, regular expressions to detect staff IDs and a LangGraph state graph to control agent execution. Exponential backoff handles API failures, while the graph enforces a four-call execution limit.
+
+7. FinnacleDesk reads actual token counts from Gemini's usage_metadata instead of estimating them. In Module 1, one request used 44 input tokens and 37 output tokens, totaling 81 tokens in 2.25 seconds; a Module 3b claim request used 1,181 tokens in 3.71 seconds. Agent-based requests require additional model calls and tool context, which can increase cost and latency. LangSmith remote trace uploads currently encounter a permission error, so actual monetary cost has not been verified there.
+
+8. I implemented the Gemini API integration, RAG functions, MCP expense claims tool, and LangGraph agent and security guard using the provided starters. I collaborated with Kiro through the G.U.I.D.E. workflow, reviewed requirements and execution plans, preserved locked regression tests, and saved each completed module using Git tags. I rejected Kiro's recommendation to sort claims by submitted_on because the student guide required expense_date.
