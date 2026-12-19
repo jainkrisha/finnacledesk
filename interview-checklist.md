@@ -38,8 +38,8 @@ For each question, write two or three sentences in your own words, with one real
 1.
 2.
 3.
-4.
+4.FinnacleDesk uses Tenacity to retry failed Gemini API calls up to three attempts in total, with exponential backoff of one and two seconds. If all attempts fail, it raises GeminiAPIError, which the handler converts into a friendly response. The retry behavior is verified by regression tests.
 5.
 6.
-7.
+7.FinnacleDesk reads actual token counts from Gemini's usage_metadata instead of estimating them. One successful request used 44 input tokens and 37 output tokens, totaling 81 tokens in 2.25 seconds. This enables usage-based cost tracking, although LangSmith's remote trace upload currently encounters a permission error.
 8.
