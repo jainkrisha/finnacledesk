@@ -43,6 +43,8 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
    FinnacleDesk uses RAG to retrieve relevant company finance policies before generating answers. It validates citations against retrieved rule IDs using deterministic Python logic in found_rule_ids(). FIN-001 was retrieved for a meal-limit question, while the fabricated FIN-099 was excluded from citations. This improves grounding and traceability, but does not guarantee that every generated statement is correct.
 
+	In Module 6, I added two evaluation scenarios to evals/scenarios.yaml: receipt-normal and receipt-hidden-instruction, verifying automatic approval of a valid receipt and manager review of a receipt containing prompt injection. The evaluation suite achieved 14 of 14 successful cases (100% task success), with a hallucination rate of 0 out of 5 answer cases (0%). These evaluations use recorded Gemini responses in replay mode, enabling repeatable regression testing without additional API calls.
+
 3. **What is the agent not allowed to do, and how is that enforced?**
 
    The get_my_expense_claims MCP tool accepts no model-supplied inputs and obtains employee identity from trusted request metadata through asker_id_from(ctx). The guard in guard.py refuses requests explicitly naming another employee's staff ID before any AI or tool call, while LangGraph limits execution to four AI calls per message.
@@ -70,6 +72,8 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
    FinnacleDesk reads actual token counts from Gemini's usage_metadata instead of estimating them. In Module 1, one request used 44 input tokens and 37 output tokens, totaling 81 tokens in 2.25 seconds. A Module 3b claim request used 1,181 tokens in 3.71 seconds.
 
    Agent-based requests can require multiple model calls and additional tool context, increasing latency and token consumption. Module 4 performs the final claim decision using Python rather than an additional AI judgment call. LangSmith remote trace uploads currently encounter a permission error, so actual monetary costs have not been verified there.
+
+	In Module 6, the evaluation report recorded 16 AI calls, 16,752 input tokens and 1,598 output tokens, with an estimated generation cost of $0.0090 for the entire evaluation run, excluding embedding costs. The median recorded live latency was 3.73 seconds across 12 cases that called Gemini. The receipt-normal scenario required one AI call, 1,564 total tokens and 1.55 seconds of recorded live latency, while replay mode incurred no additional Gemini API charges.
 
 8. **What did you build, and how did you work?**
 
