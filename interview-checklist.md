@@ -46,6 +46,7 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 3. **What is the agent not allowed to do, and how is that enforced?**
 
    The get_my_expense_claims MCP tool accepts no model-supplied inputs and obtains employee identity from trusted request metadata through asker_id_from(ctx). The guard in guard.py refuses requests explicitly naming another employee's staff ID before any AI or tool call, while LangGraph limits execution to four AI calls per message.
+	Module 5 introduces human-in-the-loop approval through signed, expiring manager decision links. HMAC-SHA256 prevents undetected modification of the claim ID, decision and expiry. A guarded SQL update ensures that subsequent clicks cannot overwrite an already-recorded decision.
 
    In Module 4, Gemini extracts receipt information but does not decide whether a claim is approved. The decide_claim() function in claim_rules.py enforces FIN-001, FIN-003 and FIN-008. Duplicate claims and late claims are refused, while claims exceeding the meal limit or having an unknown grade are routed to manager review.
 
@@ -60,6 +61,7 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 6. **Which data structure or algorithm does your system rely on, and why?**
 
    FinnacleDesk uses exponential backoff for API retries, vector embeddings and cosine similarity for top-k handbook retrieval, set membership for citation validation, regular expressions for detecting staff IDs, and a LangGraph state graph for bounded agent execution.
+	Module 5 implements a claim state machine that permits transitions from manager_review to approved or rejected. It uses HMAC-SHA256 for token authentication, constant-time signature comparison through hmac.compare_digest(), and an atomic conditional SQL UPDATE to enforce the first-click-wins principle.
 
    Module 4 uses a decision table containing grade-specific meal limits and a submission deadline. Duplicate claims are detected using a set of normalized vendor-date pairs. Building this set takes O(n) time and space, while each membership lookup takes O(1) time on average. The pure decision function uses date arithmetic and explicit rule priorities to produce consistent, testable decisions.
 
@@ -76,3 +78,5 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
    I collaborated with Kiro through the G.U.I.D.E. workflow, reviewed requirements and execution plans, preserved locked regression tests, and documented each implementation in guide-history. I rejected Kiro's recommendation to sort expense claims by submitted_on because the student guide required expense_date.
 
    In Module 4, I implemented decide_claim() as a pure Python function that separates AI receipt extraction from financial decisions. All 11 Module 4 tests and 43 full regression tests passed during implementation. I used Git commits and module tags to preserve each development milestone.
+
+	In Module 5, I implemented sign(), make_token(), check_token() and record_decision() in links.py, adding signed manager approval links, expiry validation and protection against repeated decisions.
