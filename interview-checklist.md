@@ -35,43 +35,41 @@ Some answers come from what **you** built, and some from the full FinnacleDesk y
 
 ## Your notes
 
-1. **Walk me through your architecture. Why this many parts?**
+1. Walk me through your architecture. Why so many parts?**
 
-   FinnacleDesk uses FastAPI, Gemini, ChromaDB, MCP, LangGraph and SQLite. The handler checks the access guard before invoking the LangGraph agent, which selects tools for handbook searches or personal expense claims. Module 4 adds a receipt-processing flow where Gemini extracts receipt information, while Python makes the final claim decision. These components separate AI reasoning, information retrieval, data access and business rules.
+   FinnacleDesk uses FastAPI, Gemini, ChromaDB, MCP, LangGraph and SQLite. The handler checks the access guard prior to calling the LangGraph agent which will then select the appropriate tools (handbook search or personal expense claim). Module 4 has a receipt processing flow where Gemini does the extraction and Python makes the final claim decision. The various components are effectively separated out into AI reasoning, information retrieval, data access and business rules.
 
 2. **How do you know the AI's answer is right?**
 
-   FinnacleDesk uses RAG to retrieve relevant company finance policies before generating answers. It validates citations against retrieved rule IDs using deterministic Python logic in found_rule_ids(). FIN-001 was retrieved for a meal-limit question, while the fabricated FIN-099 was excluded from citations. This improves grounding and traceability, but does not guarantee that every generated statement is correct.
+   FinnacleDesk uses RAG to pull in the relevant company finance policies prior to generating the answer. It then validates the citations against the retrieved rule IDs via deterministic Python in found_rule_ids(). FIN-001 was the one that was retrieved in response to the meal limit question, FIN-099 was the one that was fabricated and so it was not included in the citations. That improves grounding and traceability, though of course doesn't mean that every statement that's generated is necessarily correct.
 
-	In Module 6, I added two evaluation scenarios to evals/scenarios.yaml: receipt-normal and receipt-hidden-instruction, verifying automatic approval of a valid receipt and manager review of a receipt containing prompt injection. The evaluation suite achieved 14 of 14 successful cases (100% task success), with a hallucination rate of 0 out of 5 answer cases (0%). These evaluations use recorded Gemini responses in replay mode, enabling repeatable regression testing without additional API calls.
+	In Module 6 I've added two evaluation scenarios to evals/scenarios.yaml: receipt-normal and receipt-hidden-instruction (to test auto-approval of a valid receipt and manager review of a receipt with a prompt injection). The eval suite got 14/14 (100% task success) and 0/5 hallucinations (0% hallucination rate). These are all replay mode evaluations using the recorded Gemini responses so we can do repeatable regression testing without any additional API calls.
 
 3. **What is the agent not allowed to do, and how is that enforced?**
 
-   The get_my_expense_claims MCP tool accepts no model-supplied inputs and obtains employee identity from trusted request metadata through asker_id_from(ctx). The guard in guard.py refuses requests explicitly naming another employee's staff ID before any AI or tool call, while LangGraph limits execution to four AI calls per message.
-	Module 5 introduces human-in-the-loop approval through signed, expiring manager decision links. HMAC-SHA256 prevents undetected modification of the claim ID, decision and expiry. A guarded SQL update ensures that subsequent clicks cannot overwrite an already-recorded decision.
+   The get_my_expense_claims MCP takes no model supplied inputs and gets the employee's identity from the trusted request metadata via asker_id_from(ctx). The guard in guard.py will reject any request that explicitly names another employee's staff ID prior to any AI or tool call and LangGraph caps us at four AI calls per message.
+	Module 5 introduces human-in-the-loop approval via signed, expiring manager decision links. HMAC-SHA256 is used to prevent undetected modification of the claim ID, decision and expiry. A guarded SQL update ensures that subsequent clicks can't overwrite an already recorded decision.
 
-   In Module 4, Gemini extracts receipt information but does not decide whether a claim is approved. The decide_claim() function in claim_rules.py enforces FIN-001, FIN-003 and FIN-008. Duplicate claims and late claims are refused, while claims exceeding the meal limit or having an unknown grade are routed to manager review.
+   In Module 4 Gemini pulls the receipt information but it's the decide_claim() function in claim_rules.py that actually decides whether a claim is approved. It enforces FIN-001, FIN-003 and FIN-008. Duplicate claims and late claims are rejected, claims over the meal limit and claims with an unknown grade are sent to manager review.
 
 4. **What happens when the model's API fails or limits you?**
 
-   FinnacleDesk uses Tenacity in gemini_client.py to retry failed Gemini API calls up to three attempts in total, with exponential backoff of one and two seconds. If all attempts fail, it raises GeminiAPIError, which the handler converts into a friendly response. The retry behaviour is verified by the Module 1 regression tests.
+   FinnacleDesk uses Tenacity in gemini_client.py to retry failed Gemini API calls up to 3 times in total, with exponential backoff of 1 and 2 seconds. If all 3 attempts fail it will raise a GeminiAPIError which the handler then turns into a user-friendly response. The retry behaviour is confirmed by the Module 1 regression tests.
 
-5. **What data goes to the model, and should it?**
+5. What data goes to the model and should it?**
 
-   FinnacleDesk uses synthetic employee records, expense claims, finance policies and receipt images. Relevant handbook passages and authorized expense claim records may be sent to Gemini as context, while API keys remain private in .env. Employee identity is obtained from trusted request metadata rather than model-generated tool arguments. In a production deployment, real financial data would require appropriate authentication, data minimization and privacy controls.
+   FinnacleDesk uses synthetic employee records, expense claims, finance policies and receipt images. Relevant handbook clauses and authorised expense claim records can be passed to Gemini as context, with the API keys themselves remaining private in the .env file. Employee identity is derived from the trusted request metadata rather than from the model-generated tool arguments. In a real production deployment with actual financial data you'd of course need appropriate levels of authentication, data minimisation and privacy controls.
 
 6. **Which data structure or algorithm does your system rely on, and why?**
 
-   FinnacleDesk uses exponential backoff for API retries, vector embeddings and cosine similarity for top-k handbook retrieval, set membership for citation validation, regular expressions for detecting staff IDs, and a LangGraph state graph for bounded agent execution.
-	Module 5 implements a claim state machine that permits transitions from manager_review to approved or rejected. It uses HMAC-SHA256 for token authentication, constant-time signature comparison through hmac.compare_digest(), and an atomic conditional SQL UPDATE to enforce the first-click-wins principle.
+   FinnacleDesk uses exponential backoff for API retries, vector embeddings and cosine similarity for top-k handbook retrieval, set membership for citation validation, regular expressions to detect staff IDs and a LangGraph state graph for bounded agent execution.
+	Module 5 implements a claim state machine which allows you to transition from manager_review to either approved or rejected. It uses HMAC-SHA256 for the token auth, constant time signature comparison via hmac.compare_digest() and an atomic conditional SQL UPDATE to enforce the first click wins principle.
 
-   Module 4 uses a decision table containing grade-specific meal limits and a submission deadline. Duplicate claims are detected using a set of normalized vendor-date pairs. Building this set takes O(n) time and space, while each membership lookup takes O(1) time on average. The pure decision function uses date arithmetic and explicit rule priorities to produce consistent, testable decisions.
+   Module 4 uses a decision table with meal limits that are grade specific and a submission deadline. Duplicates are detected via a set of normalised vendor-date pairs. The set construction is O(n) in both time and space, the lookups are O(1) on average. The pure decision function is based on date arithmetic and explicit rule priorities to produce consistent, testable decisions.
 
-7. **What does one answer cost, and how slow is it?**
+7. What does one answer cost and how slow is it?**
 
-   FinnacleDesk reads actual token counts from Gemini's usage_metadata instead of estimating them. In Module 1, one request used 44 input tokens and 37 output tokens, totaling 81 tokens in 2.25 seconds. A Module 3b claim request used 1,181 tokens in 3.71 seconds.
-
-   Agent-based requests can require multiple model calls and additional tool context, increasing latency and token consumption. Module 4 performs the final claim decision using Python rather than an additional AI judgment call. LangSmith remote trace uploads currently encounter a permission error, so actual monetary costs have not been verified there.
+   FinnacleDesk reads the actual token counts from Gemini's usage_metadata rather than making an estimate. In Module 1 one request used 44 input tokens and 37 output tokens (81 total) over 2.25 seconds. A Module 3b claim request used 1,181 tokens over 3.71 seconds.   Agent-based requests can require multiple model calls and additional tool context, increasing latency and token consumption. Module 4 performs the final claim decision using Python rather than an additional AI judgment call. LangSmith remote trace uploads currently encounter a permission error, so actual monetary costs have not been verified there.
 
 	In Module 6, the evaluation report recorded 16 AI calls, 16,752 input tokens and 1,598 output tokens, with an estimated generation cost of $0.0090 for the entire evaluation run, excluding embedding costs. The median recorded live latency was 3.73 seconds across 12 cases that called Gemini. The receipt-normal scenario required one AI call, 1,564 total tokens and 1.55 seconds of recorded live latency, while replay mode incurred no additional Gemini API charges.
 
